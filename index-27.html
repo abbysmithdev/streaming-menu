@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming watch</title>
+<meta name="claude:search" content="A tracker of what each streaming service carries and what is new on it. Pick a service to see titles just added, shows with new episodes, fresh releases and titles that recently left, or browse and search the full catalog. Dark late-night TV look with poster grids and a watchlist, like a personal JustWatch or Reelgood.">
+<meta name="theme-color" content="#160c1d">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;62..125,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160c1d;--sf:#24152d;--sf2:#311d3c;--line:#46304f;--ink:#f7eef3;--mute:#bba7c4;--acc:#ff6b57;--acc2:#ffd2c9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 10px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"title nav acct";align-items:end;gap:14px 16px}
+header .ttl{grid-area:title}header nav{grid-area:nav}
+.hbtns{grid-area:acct;align-self:start;display:flex;gap:8px;position:relative}
+.gear:disabled{opacity:.5;cursor:default}
+.menu .who{margin:2px 0 10px;padding:0 12px}
+
+.menu hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.menu .danger{color:var(--acc)}.menu .yes{color:#24070a}
+.menu .row{display:flex;gap:8px}.menu .row button{flex:1;text-align:center}
+.menu .yes{background:var(--acc);color:#24070a}.menu .yes:hover{background:var(--acc)}
+.gear{width:48px;height:48px;border-radius:50%;border:0;background:var(--sf2);display:grid;place-items:center;color:var(--ink);padding:0}
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.menu{position:absolute;right:0;top:56px;z-index:30;min-width:240px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 12px 30px #000a;font-size:14px;color:var(--mute)}
+.menu b{color:var(--ink);overflow-wrap:anywhere}
+.menu .who b.nm{display:block;font-size:16px;margin-bottom:2px}
+.menu p{margin:0 0 10px}
+.menu button{display:block;width:100%;text-align:start;min-height:44px;padding:0 12px;border-radius:8px;border:0;background:none;font-weight:600;font-size:15px;color:var(--ink)}
+.menu button:hover{background:var(--sf2)}
+@media(max-width:700px){header .wrap{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title acct" "nav nav"}}
+h1{font-size:clamp(32px,6vw,50px);letter-spacing:-.01em}
+h1 i{font-style:normal;color:var(--acc)}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+nav.views{display:flex;gap:4px;background:var(--sf);padding:4px;border-radius:12px}
+nav.views a{padding:10px 14px;border-radius:9px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav.views a[aria-current=page]{background:var(--acc);color:#24070a}
+</style>
+<header><div class="wrap">
+  <div class="ttl"><h1>Streaming <i>watch</i></h1><p class="sub" id="sub">Loading the latest lineup…</p></div>
+  <nav class="views" aria-label="Views">
+    <a href="#new">New</a><a href="#browse">Browse</a><a href="#left">Left</a><a href="#watchlist">Watchlist</a>
+  </nav>
+  <div class="hbtns">
+  <button class="gear" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Menu" title="Menu" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="menu" id="acctMenu" hidden></div>
+  </div>
+</div></header>
+
+<style>
+.svcbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.svcbar .wrap{display:flex;align-items:center;gap:8px;padding-top:10px;padding-bottom:10px}
+#allchip{flex:none;display:flex}
+#svcbar{display:flex;gap:8px;flex:1;padding-left:10px;border-left:1px solid var(--line);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+#svcbar::after{content:"";flex:none;width:20px}
+.chip{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:600;font-size:15px}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip .n{font-size:13px;color:var(--mute);font-weight:400}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] .n{color:#5b4a63}
+.chip:disabled{opacity:.45;cursor:default}
+</style>
+<div class="svcbar"><div class="wrap" role="group" aria-label="Streaming service"><span id="allchip"></span><div class="scroll" id="svcbar"></div></div></div>
+
+<style>
+main{padding:22px 0 40px}
+section.block{margin:0 0 40px}
+.bh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-bottom:14px}
+.bh h2{font-size:clamp(24px,3.6vw,32px)}
+.bh p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.seg{display:flex;gap:4px;background:var(--sf);padding:4px;border-radius:10px}
+.seg button{border:0;background:none;padding:0 12px;min-height:40px;border-radius:7px;color:var(--mute);font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--sf2);color:var(--ink)}
+.note{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--mute);margin:0 0 18px}
+.note b{color:var(--ink)}
+.more{display:block;margin:18px auto 0;min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:600}
+</style>
+<main><div class="wrap" id="view" aria-live="polite"></div></main>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,42vw),1fr));gap:22px 14px}
+.card{position:relative}
+.poster{display:block;width:100%;aspect-ratio:2/3;border:0;padding:0;border-radius:10px;overflow:hidden;position:relative;background:linear-gradient(160deg,hsl(var(--h) 42% 34%),hsl(var(--h) 48% 14%));box-shadow:0 6px 18px #0008}
+.poster .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-weight:800;font-stretch:110%;font-size:16px;line-height:1.15;color:#fff}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.poster:hover img{filter:brightness(1.08)}
+.star{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:0;background:#160c1dcc;display:grid;place-items:center;color:var(--ink)}
+.star svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.star[aria-pressed=true]{color:var(--acc)}.star[aria-pressed=true] svg{fill:currentColor}
+.meta{padding-top:8px}
+.meta b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.25}
+.meta small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.meta .when{color:var(--acc2)}
+.pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pill{font-size:13px;line-height:1;padding:4px 7px;border-radius:5px;background:var(--c);color:var(--t);font-weight:600}
+</style>
+
+<style>
+.bars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:2px 40px;margin:0 0 34px}
+.bar{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) 3.2em;align-items:center;gap:12px;background:none;border:0;border-radius:6px;padding:4px 0;text-align:start;min-height:40px}
+.bar:hover span{color:var(--acc2)}
+.bar em{text-align:end}
+.bar span{font-weight:600;font-size:15px}
+.bar i{display:block;height:16px;border-radius:4px;background:var(--c);width:var(--w);min-width:3px}
+.bar em{font-style:normal;color:var(--mute);font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.tools input,.tools select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--sf);padding:0 12px}
+.tools input{flex:1 1 220px}
+.tools select{flex:0 1 auto}
+.count{color:var(--mute);font-size:14px;margin:-8px 0 16px}
+</style>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:none;background:#08040bcc;align-items:center;justify-content:center;padding:16px}
+.sheet.open{display:flex}
+.panel{background:var(--sf);border:1px solid var(--line);border-radius:16px;max-width:760px;width:100%;max-height:90vh;overflow:auto;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:22px;padding:22px;position:relative}
+.panel .poster{cursor:default}
+.panel h3{font-size:clamp(24px,4vw,32px);padding-right:44px}
+.panel .facts{color:var(--mute);margin:8px 0 10px;font-size:15px}
+.panel p{margin:0 0 14px}
+.panel .desc{margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.panel .desc.full{display:block}
+.lnk{border:0;background:none;padding:6px 0;min-height:36px;color:var(--acc2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.rates:empty{display:none}
+.rates{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 14px;font-size:14px;color:var(--mute)}
+.rate{display:inline-flex;align-items:baseline;gap:6px;padding:7px 12px;border-radius:8px;background:var(--sf2);color:var(--ink);text-decoration:none;font-size:14px}
+.rate b{font-size:17px}
+.rate.imdb b{color:#f5c518}.rate.rt b{color:#ff6b57}
+.okey{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.okey input{flex:1 1 180px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px}
+.okey button{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--acc);color:#24070a;font-weight:600}
+.sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 22px;font-size:15px;color:var(--mute)}
+.sync b{color:var(--ink);font-weight:600}
+.sync button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--sf2);font-weight:600}
+.sync .go{background:var(--acc);border-color:var(--acc);color:#24070a}
+.bar[aria-pressed=true] span{color:var(--acc2);text-decoration:underline;text-underline-offset:4px}
+.panel.set{display:block;max-width:520px}
+.panel.set h3{margin-bottom:6px}
+.olist{list-style:none;margin:16px 0;padding:0;display:grid;gap:6px}
+.olist li{display:flex;align-items:center;gap:6px;background:var(--sf2);border-radius:10px;padding:4px 4px 4px 0;touch-action:pan-y}
+.olist li.off .nm,.olist li.off .dot{opacity:.4}
+.olist li.dragging{background:var(--line);box-shadow:0 8px 20px #000a;position:relative;z-index:2}
+.olist .grip{width:40px;height:44px;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--mute);flex:none}
+.olist li.dragging .grip{cursor:grabbing}
+.olist .grip svg{width:18px;height:18px;fill:currentColor}
+.olist .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.olist .nm{flex:1;font-weight:600;line-height:1.2}
+.olist .mv{width:40px;height:44px;border-radius:8px;border:0;background:none;font-size:20px;color:var(--ink);flex:none}
+.olist .mv:disabled{opacity:.25;cursor:default}
+.olist .mv:not(:disabled):hover{background:var(--line)}
+.sw{width:46px;height:28px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none;padding:0;margin:0 4px}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--mute);transition:left .15s}
+.sw[aria-checked=true]{background:var(--acc)}
+.sw[aria-checked=true]::after{left:21px;background:#fff}
+.sw:disabled{opacity:.4;cursor:default}
+.olhead{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin:14px 100px -8px 40px}
+.panel .x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--sf2);font-size:22px}
+.panel .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.panel .acts a,.panel .acts button{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--sf2);color:var(--ink);text-decoration:none;font-weight:600}
+.panel .acts .on{background:var(--acc);border-color:var(--acc);color:#24070a}
+.panel dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}
+.panel dt{color:var(--mute)}.panel dd{margin:0}
+@media(max-width:600px){.panel{grid-template-columns:1fr;padding:18px}.panel>.poster{max-width:150px}}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel" id="panel"></div></div>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px 0 36px;color:var(--mute);font-size:13px}
+footer p{margin:0 0 6px}
+footer a{color:var(--mute)}
+</style>
+<footer><div class="wrap">
+  <p>Catalog and title data from <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <p>Dropout show data from <a href="https://www.tvmaze.com/">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+  <p>IMDb and Rotten Tomatoes ratings from <a href="https://www.omdbapi.com/">OMDb</a> (CC BY-NC 4.0), fetched with your own key when you open a title.</p>
+  <p>Streaming availability data from <a href="https://www.justwatch.com/">JustWatch</a>, via TMDB. US subscription catalogs, refreshed daily. "Added" dates are the first day this tracker saw a title on a service.</p>
+</div></footer>
+
+<script>
+{
+// ---------- Firebase settings for syncing the watchlist across devices.
+// Paste the values from Firebase console > Project settings > Your apps > Web app. Leave apiKey empty to turn sync off.
+// These values identify the project; they are not passwords. Access is limited by the Firestore rules.
+const FIREBASE = {
+  apiKey: 'AIzaSyCeSK7F59QeEsldIQ50qmlUI28fOWezgRA',
+  authDomain: 'watchlist-922db.firebaseapp.com',
+  projectId: 'watchlist-922db',
+  appId: '1:944421889407:web:cc7f006e22311d2d21e64a'
+};
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sw.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('sw.' + k, JSON.stringify(v)); } catch {} }
+};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayNum = s => Math.floor(Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10)) / 864e5);
+const fmt = s => s ? `${MON[+s.slice(5,7)-1]} ${+s.slice(8,10)}` : '';
+const fmtY = s => s ? `${fmt(s)}, ${s.slice(0,4)}` : '';
+const key = i => i.t + i.id;
+// TMDB gives a path, TVmaze (Dropout) gives a full image address
+const poster = i => i.p.startsWith('http') ? i.p : 'https://image.tmdb.org/t/p/w342' + i.p;
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+
+const S = {
+  meta: null, cat: {}, view: 'new', svc: store.get('svc', 'all'),
+  days: store.get('days', 30), watch: store.get('watch', {}), removed: store.get('removed', {}),
+  q: '', type: store.get('type', ''), genre: '', sort: store.get('sort', 'pop'), shown: 48, open: {},
+  wsvc: 'all', omdbKey: store.get('omdbKey', ''),
+  order: store.get('order', []), orderAt: store.get('orderAt', 0), hidden: store.get('hidden', [])
+};
+// the watchlist has its own service filter, which starts at All every time you open it
+const curSvc = () => S.view === 'watchlist' ? S.wsvc : S.svc;
+let T = 0; // day number of the data's "today"
+const ago = s => s ? T - dayNum(s) : Infinity;
+const svcInfo = slug => S.meta.services.find(s => s.slug === slug);
+// services in the order you chose in Settings; anything new goes after, in the default order
+const rank = slug => { const i = S.order.indexOf(slug); return i < 0 ? 1000 + S.meta.services.findIndex(s => s.slug === slug) : i; };
+const allSvc = () => S.meta.services.filter(s => !s.missing).sort((a, b) => rank(a.slug) - rank(b.slug));
+const shown = slug => !S.hidden.includes(slug);
+const svcList = () => allSvc().filter(s => shown(s.slug)); // services you haven't hidden
+const bySvcOrder = slugs => slugs.filter(shown).sort((a, b) => rank(a) - rank(b));
+const textOn = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return (r*299 + g*587 + b*114) / 1000 > 150 ? '#140a12' : '#fff'; };
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const inSvc = i => S.svc === 'all' ? (i.s || []).some(shown) : (i.s || []).includes(S.svc);
+const typeOk = i => !S.type || (S.type === 'm' ? i.t === 'm' : i.t !== 'm');
+
+// ---------- cards
+function card(i, when) {
+  const k = key(i), on = !!S.watch[k];
+  const yr = i.d ? i.d.slice(0, 4) : '';
+  const bits = [yr, i.t === 'm' ? 'Movie' : 'TV', (i.v >= 20 || i.t === 'v') && i.r ? '★ ' + i.r.toFixed(1) : ''].filter(Boolean).join(' · ');
+  const pills = curSvc() === 'all' ? `<span class="pills">${bySvcOrder(i.s || []).map(pill).join('')}</span>` : '';
+  return `<article class="card" data-k="${esc(k)}">
+    <button class="poster" style="--h:${hue(i.n)}" data-open="${esc(k)}" aria-label="${esc(i.n)} details"><span class="ph">${esc(i.n)}</span>${i.p ? `<img src="${esc(poster(i))}" alt="" loading="lazy">` : ''}</button>
+    <button class="star" data-star="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Remove from' : 'Add to'} watchlist">${STAR}</button>
+    <div class="meta"><b>${esc(i.n)}</b><small>${esc(bits)}</small>${when ? `<small class="when">${esc(when)}</small>` : ''}${pills}</div>
+  </article>`;
+}
+function pill(slug) {
+  const s = svcInfo(slug); if (!s) return '';
+  return `<span class="pill" style="--c:${esc(s.color)};--t:${textOn(s.color)}">${esc(s.name)}</span>`;
+}
+// registry so clicks can find any rendered item
+const seen = new Map();
+const remember = list => { for (const i of list) seen.set(key(i), i); return list; };
+
+function block(id, title, desc, list, whenFn, extra = '', limit = 12) {
+  remember(list);
+  const all = S.open[id] || list.length <= limit + 2;
+  const show = all ? list.slice(0, 400) : list.slice(0, limit);
+  return `<section class="block" id="b-${id}"><div class="bh"><div><h2>${esc(title)}</h2><p>${desc}</p></div>${extra}</div>
+    ${list.length ? `<div class="grid">${show.map(i => card(i, whenFn && whenFn(i))).join('')}</div>` : `<p class="note">Nothing here right now.</p>`}
+    ${!all ? `<button class="more" data-more="${id}">Show all ${list.length}</button>` : ''}</section>`;
+}
+
+// ---------- views
+function viewNew() {
+  const m = S.meta, name = S.svc === 'all' ? 'all services' : svcInfo(S.svc)?.name;
+  const added = m.added.filter(i => inSvc(i) && ago(i.f) <= S.days);
+  const eps = m.episodes.filter(inSvc);
+  const fresh = m.fresh.filter(inSvc);
+  const since = m.services.map(s => s.tracking_since).filter(Boolean).sort()[0];
+  let html = '';
+  if (S.svc === 'all') {
+    const rows = svcList();
+    const counts = rows.map(s => m.added.filter(i => i.s.includes(s.slug) && ago(i.f) <= S.days).length);
+    const max = Math.max(1, ...counts);
+    html += `<div class="bh"><div><h2>New in the last ${S.days} days</h2><p>Titles added to each service. Tap one to see just that service.</p></div>${segDays()}</div>
+      <div class="bars">${rows.map((s, n) => `<button class="bar" data-svc="${esc(s.slug)}" style="--c:${esc(s.color)};--w:${counts[n] / max * 100}%"><span>${esc(s.name)}</span><i></i><em>${counts[n]}</em></button>`).join('')}</div>`;
+  }
+  const trackNote = since && ago(since) < S.days
+    ? `<p class="note">Tracking started <b>${fmtY(since)}</b>, so arrivals only count from that day on. Everything a service already had then is in Browse.</p>` : '';
+  html += trackNote;
+  html += block('added', 'Just added', `New to ${esc(name)} in the last ${S.days} days, newest first.`, added, i => 'Added ' + fmt(i.f), S.svc === 'all' ? '' : segDays());
+  html += block('eps', 'New episodes', `Shows on ${esc(name)} with episodes that aired in the last ${m.windows.episodes} days.`, eps);
+  html += block('fresh', 'Fresh releases', `Movies and series that premiered in the last ${m.windows.fresh} days and are already on ${esc(name)}.`, fresh, i => 'Premiered ' + fmt(i.d));
+  return html;
+}
+const segDays = () => `<div class="seg" role="group" aria-label="Time window">${[7, 30, 45].map(d => `<button data-days="${d}" aria-pressed="${S.days === d}">${d} days</button>`).join('')}</div>`;
+
+function viewLeft() {
+  const list = S.meta.left.filter(inSvc);
+  return block('left', 'Recently left', `Titles that dropped off ${S.svc === 'all' ? 'a service' : esc(svcInfo(S.svc)?.name)} in the last ${S.meta.windows.left} days.`, list, i => 'Left ' + fmt(i.left), '', 24);
+}
+
+async function loadCat(slug) {
+  if (S.cat[slug]) return S.cat[slug];
+  const r = await fetch(`data/svc/${slug}.json`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  return S.cat[slug] = j.items.map(i => ({ ...i, s: [slug] }));
+}
+async function catalog() {
+  const slugs = S.svc === 'all' ? svcList().map(s => s.slug) : [S.svc];
+  const need = slugs.filter(s => !S.cat[s]);
+  for (let n = 0; n < need.length; n++) {
+    $('#view').innerHTML = `<p class="note">Loading ${esc(svcInfo(need[n]).name)} catalog (${n + 1} of ${need.length})…</p>`;
+    await loadCat(need[n]);
+  }
+  if (slugs.length === 1) return S.cat[slugs[0]];
+  if (S.cat._all) return S.cat._all;
+  const map = new Map();
+  for (const s of slugs) for (const i of S.cat[s]) { const k = key(i), c = map.get(k); if (c) c.s.push(s); else map.set(k, { ...i, s: [s] }); }
+  return S.cat._all = [...map.values()];
+}
+const SORTS = {
+  pop: ['Most popular', (a, b) => b.pop - a.pop],
+  rated: ['Top rated', (a, b) => (b.v >= 100) - (a.v >= 100) || b.r - a.r],
+  newest: ['Newest release', (a, b) => (b.d || '').localeCompare(a.d || '')],
+  added: ['Recently added', (a, b) => (b.f || '').localeCompare(a.f || '') || b.pop - a.pop],
+  az: ['A to Z', (a, b) => a.n.localeCompare(b.n)]
+};
+async function viewBrowse() {
+  let list;
+  try { list = await catalog(); } catch { return `<p class="note">Couldn't load the catalog. Try again in a moment.</p>`; }
+  syncWatch(list);
+  const q = S.q.trim().toLowerCase();
+  const g = +S.genre;
+  const out = list.filter(i => typeOk(i) && (!g || i.g.includes(g)) && (!q || i.n.toLowerCase().includes(q))).sort(SORTS[S.sort][1]);
+  remember(out);
+  const genres = Object.entries(S.meta.genres).sort((a, b) => a[1].localeCompare(b[1]));
+  const name = S.svc === 'all' ? 'every service' : svcInfo(S.svc)?.name;
+  return `<div class="bh"><div><h2>Everything on ${esc(name)}</h2><p>${list.length.toLocaleString()} titles in the US subscription catalog.</p></div></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search titles" value="${esc(S.q)}" aria-label="Search titles">
+      <select id="type" aria-label="Type"><option value="">Movies and TV</option><option value="m" ${S.type === 'm' ? 'selected' : ''}>Movies</option><option value="t" ${S.type === 't' ? 'selected' : ''}>TV</option></select>
+      <select id="genre" aria-label="Genre"><option value="">All genres</option>${genres.map(([id, n]) => `<option value="${esc(id)}" ${S.genre === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <select id="sort" aria-label="Sort">${Object.entries(SORTS).map(([k, [n]]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    </div>
+    <p class="count">${out.length.toLocaleString()} match${out.length === 1 ? '' : 'es'}</p>
+    ${out.length ? `<div class="grid">${out.slice(0, S.shown).map(i => card(i, S.sort === 'added' && i.f ? 'Added ' + fmt(i.f) : '')).join('')}</div>` : `<p class="note">No titles match.</p>`}
+    ${out.length > S.shown ? `<button class="more" data-page>Show more</button>` : ''}`;
+}
+
+// keep watchlist service info current whenever a fuller picture is loaded
+function syncWatch(list) {
+  if (S.svc !== 'all') return;
+  let changed = false;
+  const idx = new Map(list.map(i => [key(i), i]));
+  for (const k of Object.keys(S.watch)) {
+    const cur = idx.get(k), w = S.watch[k];
+    const s = cur ? [...cur.s] : [];
+    if (s.join() !== (w.s || []).join()) { w.s = s; changed = true; }
+    w.checked = S.meta.updated;
+  }
+  if (changed) store.set('watch', S.watch);
+}
+async function viewWatch() {
+  const items = Object.values(S.watch).sort((a, b) => (b.at || 0) - (a.at || 0));
+  remember(items);
+  if (!items.length) return `<div class="bh"><div><h2>Watchlist</h2><p>Tap the star on any title to save it here.</p></div></div><p class="note">Nothing saved yet.</p>`;
+  const rows = svcList().map(s => ({ s, n: items.filter(i => (i.s || []).includes(s.slug)).length })).sort((a, b) => b.n - a.n);
+  const max = Math.max(1, rows[0].n);
+  const none = items.filter(i => !(i.s || []).length).length;
+  const checked = items.every(i => i.checked === S.meta.updated);
+  const shown = items.filter(i => S.wsvc === 'all' || (i.s || []).includes(S.wsvc));
+  const wname = S.wsvc === 'all' ? '' : svcInfo(S.wsvc)?.name;
+  return `<div class="bh"><div><h2>Where your watchlist is</h2><p>If you subscribe for a month, the top service covers the most of what you saved.${none ? ` ${none} saved title${none > 1 ? 's are' : ' is'} on none of these services right now.` : ''}</p></div>
+      ${checked ? '' : '<button class="more" style="margin:0" data-check>Check current availability</button>'}</div>
+    <div class="bars">${rows.map(({ s, n }) => `<button class="bar" data-svc="${esc(s.slug)}" aria-pressed="${S.wsvc === s.slug}" style="--c:${esc(s.color)};--w:${n / max * 100}%"><span>${esc(s.name)}</span><i></i><em>${n}</em></button>`).join('')}</div>
+    ${block('watch', wname ? `Saved, on ${wname}` : 'Saved', (checked ? 'Availability checked against today\'s catalogs.' : 'Services shown as of when each title was saved.') + (wname ? ' Tap the service again to see everything.' : ' Tap a service above to narrow the list.'), shown, null, wname ? '<button class="more" style="margin:0" data-svc="all">Show all</button>' : '', 400)}`;
+}
+
+// ---------- render
+function chips() {
+  const m = S.meta;
+  const watched = Object.values(S.watch);
+  const n = s => S.view === 'new' ? m.added.filter(i => i.s.includes(s.slug) && ago(i.f) <= S.days).length
+    : S.view === 'watchlist' ? watched.filter(i => (i.s || []).includes(s.slug)).length : s.total;
+  const unit = { new: ' new', watchlist: ' saved' }[S.view] || '';
+  const cur = curSvc();
+  $('#allchip').innerHTML = `<button class="chip" data-svc="all" aria-pressed="${cur === 'all'}">All</button>`;
+  $('#svcbar').innerHTML = svcList().map(s => `<button class="chip" style="--c:${esc(s.color)}" data-svc="${esc(s.slug)}" aria-pressed="${cur === s.slug}"><span class="dot"></span>${esc(s.name)}<span class="n">${(n(s) || 0).toLocaleString()}${unit}</span></button>`).join('');
+}
+let token = 0;
+async function render(keepFocus) {
+  const t = ++token;
+  for (const a of document.querySelectorAll('nav.views a')) { if (a.hash === '#' + S.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  chips();
+  const fn = { new: viewNew, browse: viewBrowse, left: viewLeft, watchlist: viewWatch }[S.view];
+  const html = await fn();
+  if (t !== token) return;
+  const v = $('#view'), f = keepFocus && document.activeElement?.id, pos = f && document.activeElement.selectionStart;
+  v.innerHTML = html;
+  if (f && $('#' + f)) { const el = $('#' + f); el.focus(); if (pos != null && el.setSelectionRange) el.setSelectionRange(pos, pos); }
+}
+
+function openSheet(k) {
+  const i = seen.get(k); if (!i) return;
+  const on = !!S.watch[k];
+  const g = (i.g || []).map(id => S.meta.genres[id]).filter(Boolean).join(', ');
+  const rows = [
+    ['Released', fmtY(i.d)], [i.t === 'v' ? 'TVmaze' : 'TMDB', i.r ? (i.t === 'v' ? i.r.toFixed(1) : i.v ? `${i.r.toFixed(1)} from ${i.v.toLocaleString()} votes` : '') : ''], ['Genres', g],
+    ['Added', i.f ? fmtY(i.f) : ''], ['Left', i.left ? fmtY(i.left) : '']
+  ].filter(r => r[1]);
+  $('#panel').innerHTML = `<button class="x" data-close aria-label="Close">×</button>
+    <div class="poster" style="--h:${hue(i.n)}"><span class="ph">${esc(i.n)}</span>${i.p ? `<img src="${esc(poster(i))}" alt="">` : ''}</div>
+    <div><h3 id="sheetTitle">${esc(i.n)}</h3>
+      <p class="facts">${i.t === 'm' ? 'Movie' : 'TV series'}</p>
+      ${i.o ? `<p class="desc" id="desc">${esc(i.o)}</p><button class="lnk" data-more2 hidden>Show more</button>` : ''}
+      <div class="rates" id="rates" data-k="${esc(k)}"></div>
+      <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+      ${(i.s || []).length ? `<p class="pills" style="margin-top:12px">${bySvcOrder(i.s).map(pill).join('')}</p>` : ''}
+      <div class="acts"><button data-star="${esc(k)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? 'On your watchlist' : 'Add to watchlist'}</button></div>
+    </div>`;
+  $('#panel').className = 'panel';
+  $('#sheet').classList.add('open');
+  const desc = $('#desc');
+  if (desc && desc.scrollHeight > desc.clientHeight + 2) $('[data-more2]').hidden = false;
+  showRatings(i);
+  $('#panel .x').focus();
+}
+
+// ---------- IMDb and Rotten Tomatoes ratings from OMDb, using a key saved on this device only
+let jp = 0;
+function jsonp(url) { // OMDb answers JSONP, which works from any site
+  return new Promise((res, rej) => {
+    const cb = '__omdb' + (++jp), s = document.createElement('script');
+    const done = () => { delete window[cb]; s.remove(); clearTimeout(timer); };
+    const timer = setTimeout(() => { done(); rej(new Error('timeout')); }, 9000);
+    window[cb] = d => { done(); res(d); };
+    s.onerror = () => { done(); rej(new Error('network')); };
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+async function omdbGet(q) {
+  const url = `https://www.omdbapi.com/?apikey=${encodeURIComponent(S.omdbKey)}${q}`;
+  try { const r = await fetch(url); return await r.json(); } catch { return jsonp(url); }
+}
+async function omdb(i) {
+  const k = key(i), cache = store.get('omdb', {});
+  if (cache[k] && Date.now() - cache[k].at < 30 * 864e5) return cache[k];
+  const type = i.t === 'm' ? 'movie' : 'series', yr = (i.d || '').slice(0, 4);
+  const byTitle = `&t=${encodeURIComponent(i.n)}&type=${type}`;
+  const tries = i.im ? [`&i=${encodeURIComponent(i.im)}`] : yr ? [byTitle + '&y=' + yr, byTitle] : [byTitle];
+  let hit = null;
+  for (const [n, q] of tries.entries()) {
+    const d = await omdbGet(q);
+    if (d.Response === 'True') {
+      // without a year, only trust an exact title match
+      if (n === 0 || (d.Title || '').toLowerCase() === i.n.toLowerCase()) hit = d;
+      break;
+    }
+    if (!/not found/i.test(d.Error || '')) throw new Error(d.Error || 'OMDb error');
+  }
+  const out = hit ? {
+    im: hit.imdbID, imdb: hit.imdbRating !== 'N/A' ? hit.imdbRating : '',
+    rt: (hit.Ratings || []).find(r => r.Source === 'Rotten Tomatoes')?.Value || '', at: Date.now()
+  } : { none: true, at: Date.now() };
+  cache[k] = out; store.set('omdb', cache);
+  return out;
+}
+const keyForm = msg => `<form class="okey" id="okey"><span style="width:100%">${msg} <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener" style="color:var(--acc2)">Get a free key</a></span>
+  <input id="okeyIn" placeholder="OMDb API key" autocomplete="off" aria-label="OMDb API key"><button>Save</button></form>`;
+async function showRatings(i) {
+  const box = $('#rates'), k = key(i);
+  if (!S.omdbKey) { box.innerHTML = keyForm('Add a free OMDb key to see IMDb and Rotten Tomatoes ratings. It stays on this device.'); return; }
+  box.textContent = 'Loading ratings…';
+  let r;
+  try { r = await omdb(i); }
+  catch (e) {
+    if (box.dataset.k !== k) return;
+    box.innerHTML = /invalid api key/i.test(e.message) ? keyForm("That OMDb key didn't work. Try it again.")
+      : /limit/i.test(e.message) ? "OMDb's daily limit for this key is used up. Ratings come back tomorrow."
+      : `Couldn't load ratings right now. <button class="lnk" data-rekey>Change key</button>`;
+    return;
+  }
+  if (box.dataset.k !== k) return;
+  if (r.none || (!r.imdb && !r.rt)) { box.innerHTML = ''; return; } // nothing to show
+  box.innerHTML = (r.imdb ? `<span class="rate imdb">IMDb <b>${esc(r.imdb)}</b></span>` : '')
+    + (r.rt ? `<span class="rate rt">Rotten Tomatoes <b>${esc(r.rt)}</b></span>` : '');
+}
+const closeSheet = () => $('#sheet').classList.remove('open');
+
+// ---------- settings: service order
+const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+function drawSettings(focus) {
+  const list = allSvc(), visible = svcList().length;
+  $('#panel').innerHTML = `<button class="x" data-close aria-label="Close">×</button>
+    <h3 id="sheetTitle">Customize</h3>
+    <p style="color:var(--mute)">Drag the handle or use the arrows to set the order of your services. Switch a service off to hide it everywhere, including from All.${Sync.user ? ' This syncs to your account.' : ''}</p>
+    <div class="olhead"><span>Service</span><span>Show</span></div>
+    <ol class="olist" id="olist">${list.map((s, n) => {
+      const on = shown(s.slug);
+      return `<li data-slug="${esc(s.slug)}" class="${on ? '' : 'off'}" style="--c:${esc(s.color)}">
+      <span class="grip" title="Drag to reorder">${GRIP}</span><span class="dot"></span><span class="nm">${esc(s.name)}</span>
+      <button class="sw" role="switch" data-hide="${esc(s.slug)}" aria-checked="${on}" aria-label="Show ${esc(s.name)}" ${on && visible === 1 ? 'disabled title="Keep at least one service"' : ''}></button>
+      <button class="mv" data-mv="${esc(s.slug)}:-1" aria-label="Move ${esc(s.name)} up" ${n ? '' : 'disabled'}>↑</button>
+      <button class="mv" data-mv="${esc(s.slug)}:1" aria-label="Move ${esc(s.name)} down" ${n < list.length - 1 ? '' : 'disabled'}>↓</button></li>`; }).join('')}</ol>
+    <button class="lnk" data-resetorder>Reset order and show every service</button>`;
+  if (!focus) return;
+  const f = $(`[data-mv="${CSS.escape(focus)}"],[data-hide="${CSS.escape(focus)}"]`);
+  if (f && !f.disabled) f.focus(); else $(`[data-mv^="${CSS.escape(focus.split(':')[0])}:"]:not(:disabled)`)?.focus();
+}
+// drag a row by its handle (mouse or finger)
+let drag = null;
+$('#panel').addEventListener('pointerdown', e => {
+  const g = e.target.closest('.grip'); if (!g) return;
+  e.preventDefault();
+  const li = g.closest('li');
+  g.setPointerCapture(e.pointerId);
+  li.classList.add('dragging');
+  drag = { li, ol: li.parentElement, id: e.pointerId };
+});
+$('#panel').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const y = e.clientY, pane = $('#panel'), pr = pane.getBoundingClientRect();
+  if (y < pr.top + 48) pane.scrollTop -= 10; else if (y > pr.bottom - 48) pane.scrollTop += 10;
+  const next = [...drag.ol.children].find(x => x !== drag.li && y < x.getBoundingClientRect().top + x.offsetHeight / 2);
+  if (next) { if (drag.li.nextElementSibling !== next) drag.ol.insertBefore(drag.li, next); }
+  else if (drag.ol.lastElementChild !== drag.li) drag.ol.appendChild(drag.li);
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const order = [...drag.ol.children].map(li => li.dataset.slug);
+  drag = null;
+  setPrefs(order, S.hidden); drawSettings();
+};
+$('#panel').addEventListener('pointerup', endDrag);
+$('#panel').addEventListener('pointercancel', endDrag);
+function openSettings() {
+  if (!S.meta) return;
+  $('#panel').className = 'panel set';
+  drawSettings();
+  $('#sheet').classList.add('open');
+  $('#panel .x').focus();
+}
+function setPrefs(order, hidden) {
+  S.order = order; S.hidden = hidden; S.orderAt = Date.now();
+  store.set('order', S.order); store.set('hidden', S.hidden); store.set('orderAt', S.orderAt);
+  Sync.push();
+  applyPrefs();
+}
+function applyPrefs() {
+  delete S.cat._all; // the All catalog is rebuilt without hidden services
+  if (!shown(S.svc)) { S.svc = 'all'; store.set('svc', 'all'); }
+  if (!shown(S.wsvc)) S.wsvc = 'all';
+  if (S.meta) render();
+}
+function moveSvc(arg) {
+  const [slug, dir] = arg.split(':'), list = allSvc().map(s => s.slug), i = list.indexOf(slug), j = i + +dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  setPrefs(list, S.hidden); drawSettings(arg);
+}
+
+
+function toggleStar(k) {
+  const i = seen.get(k) || S.watch[k]; if (!i) return;
+  if (S.watch[k]) { delete S.watch[k]; S.removed[k] = Date.now(); }
+  else { S.watch[k] = { id: i.id, t: i.t, n: i.n, d: i.d, p: i.p, r: i.r, v: i.v, g: i.g, o: i.o, pop: i.pop, u: i.u, im: i.im, s: [...(i.s || [])], at: Date.now(), checked: S.meta.updated }; delete S.removed[k]; }
+  store.set('watch', S.watch); store.set('removed', S.removed);
+  Sync.push();
+  const on = !!S.watch[k];
+  for (const b of document.querySelectorAll(`[data-star="${CSS.escape(k)}"]`)) {
+    b.setAttribute('aria-pressed', on);
+    if (b.classList.contains('star')) b.setAttribute('aria-label', (on ? 'Remove from' : 'Add to') + ' watchlist');
+    else { b.textContent = on ? 'On your watchlist' : 'Add to watchlist'; b.classList.toggle('on', on); }
+  }
+  if (S.view === 'watchlist' && !on) render();
+}
+
+// ---------- watchlist sync with Firebase (Google sign-in + one Firestore document per account)
+const Sync = {
+  on: !!FIREBASE.apiKey, user: null, ready: false, status: '', timer: 0, unsub: null,
+  async load() {
+    if (!this.on) return;
+    const v = '10.14.1', base = `https://www.gstatic.com/firebasejs/${v}/`;
+    try {
+      for (const f of ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'])
+        await new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + f; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    } catch { this.status = "Couldn't load sync. Your list is still saved on this device."; return redraw(); }
+    firebase.initializeApp(FIREBASE);
+    this.db = firebase.firestore();
+    firebase.auth().getRedirectResult().catch(() => {});
+    firebase.auth().onAuthStateChanged(u => this.signedIn(u));
+    this.ready = true; redraw();
+  },
+  doc() { return this.db.collection('watchlists').doc(this.user.uid); },
+  signedIn(u) {
+    this.user = u; if (this.unsub) { this.unsub(); this.unsub = null; }
+    if (!u) { this.status = ''; return redraw(); }
+    this.status = 'Syncing…'; redraw();
+    let first = true;
+    this.unsub = this.doc().onSnapshot(snap => {
+      const remote = snap.data() || {};
+      const changed = merge(remote.items || {}, remote.removed || {});
+      // push when this device had something the account didn't, or on first sign-in
+      let orderNew = false;
+      if ((remote.orderAt || 0) > S.orderAt) { S.order = remote.order || []; S.hidden = remote.hidden || []; S.orderAt = remote.orderAt; store.set('order', S.order); store.set('hidden', S.hidden); store.set('orderAt', S.orderAt); orderNew = true; delete S.cat._all; if (!shown(S.svc)) S.svc = 'all'; if (!shown(S.wsvc)) S.wsvc = 'all'; }
+      else if (S.orderAt > (remote.orderAt || 0)) changed.local = true;
+      if (orderNew) { changed.any = true; if ($('#panel').classList.contains('set') && $('#sheet').classList.contains('open')) drawSettings(); }
+      if (first || changed.local) this.push(0);
+      first = false;
+      this.status = ''; redraw(); if (changed.any) render();
+    }, e => { this.status = /permission/i.test(e.message) ? 'Sync is blocked by the Firestore rules. Check the setup steps.' : "Sync isn't working right now. Your list is still saved on this device."; redraw(); });
+  },
+  push(delay = 600) {
+    if (!this.user) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const cut = Date.now() - 180 * 864e5; // forget removals after 6 months
+      for (const [k, t] of Object.entries(S.removed)) if (t < cut) delete S.removed[k];
+      this.doc().set({ items: S.watch, removed: S.removed, order: S.order, hidden: S.hidden, orderAt: S.orderAt, updated: Date.now() }).catch(() => { this.status = "Couldn't save to your account just now. It will retry on your next change."; redraw(); });
+    }, delay);
+  },
+  signIn() {
+    menu(false);
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' }); // lets you pick or change accounts
+    firebase.auth().signInWithPopup(p).catch(e => {
+      const c = e.code || '';
+      if (/popup-blocked|operation-not-supported/.test(c)) return firebase.auth().signInWithRedirect(p);
+      if (/popup-closed|cancelled-popup/.test(c)) return; // you closed the window
+      this.status = "Sign-in didn't finish. Try again."; redraw();
+    });
+  },
+  signOut() { menu(false); firebase.auth().signOut(); }
+};
+// newest change wins for each title: an add (its saved time) or a removal (its removal time)
+function merge(items, removed) {
+  let any = false, local = false;
+  const keys = new Set([...Object.keys(items), ...Object.keys(removed), ...Object.keys(S.watch), ...Object.keys(S.removed)]);
+  for (const k of keys) {
+    const mine = Math.max(S.watch[k]?.at || 0, S.removed[k] || 0), theirs = Math.max(items[k]?.at || 0, removed[k] || 0);
+    if (theirs > mine) {
+      any = true;
+      if (items[k] && (items[k].at || 0) >= (removed[k] || 0)) { S.watch[k] = items[k]; delete S.removed[k]; }
+      else { delete S.watch[k]; S.removed[k] = removed[k]; }
+    } else if (mine > theirs) local = true;
+  }
+  if (any) { store.set('watch', S.watch); store.set('removed', S.removed); }
+  return { any, local };
+}
+// account button: black figure when signed out, white when signed in
+let confirmOut = false;
+function redraw() {
+  const u = Sync.user;
+  $('#menuBtn').disabled = Sync.on && !Sync.ready;
+  const status = Sync.status ? `<p class="who">${esc(Sync.status)}</p>` : '';
+  let html;
+  if (!Sync.on) html = '<button data-customize>Customize</button>';
+  else if (!u) html = status + '<button data-signin>Sign in</button>';
+  else if (confirmOut) html = `<p class="who">Sign out of <b>${esc(u.email || u.displayName)}</b>? Your watchlist stays on this device but stops syncing.</p>
+      <div class="row"><button data-cancelout>Cancel</button><button class="yes" data-signout>Sign out</button></div>`;
+  else html = `<p class="who"><b class="nm">${esc(u.displayName || u.email)}</b>${u.displayName && u.email ? esc(u.email) : ''}</p>${status}
+      <button data-customize>Customize</button><hr><button class="danger" data-askout>Sign out</button>`;
+  $('#acctMenu').innerHTML = html;
+}
+const menu = open => {
+  if (!open) confirmOut = false;
+  redraw();
+  $('#acctMenu').hidden = !open;
+  $('#menuBtn').setAttribute('aria-expanded', open);
+  if (open) $('#acctMenu button')?.focus();
+};
+$('#menuBtn').addEventListener('click', e => { e.stopPropagation(); menu($('#acctMenu').hidden); });
+document.addEventListener('click', e => { if (!e.target.closest('.hbtns')) menu(false); });
+
+// ---------- events
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,[data-close]');
+  if (e.target === $('#sheet')) return closeSheet();
+  if (!t) return;
+  const d = t.dataset;
+  if ('close' in d) return closeSheet();
+  if (d.star) return toggleStar(d.star);
+  if (d.open) return openSheet(d.open);
+  if (d.svc && S.view === 'watchlist') { S.wsvc = d.svc === S.wsvc ? 'all' : d.svc; return render(); }
+  if ('more2' in d) { const p = $('#desc'); const full = p.classList.toggle('full'); t.textContent = full ? 'Show less' : 'Show more'; return; }
+  if (d.svc) { S.svc = d.svc; S.shown = 48; S.open = {}; store.set('svc', S.svc); await render(); window.scrollTo({ top: 0 }); return; }
+  if (d.days) { S.days = +d.days; store.set('days', S.days); return render(); }
+  if (d.more) { S.open[d.more] = true; return render(); }
+  if (d.mv) return moveSvc(d.mv);
+  if ('resetorder' in d) { setPrefs([], []); return drawSettings(); }
+  if (d.hide) {
+    const h = S.hidden.includes(d.hide) ? S.hidden.filter(x => x !== d.hide) : [...S.hidden, d.hide];
+    if (svcList().filter(s => !h.includes(s.slug)).length === 0) return;
+    setPrefs(allSvc().map(s => s.slug), h); return drawSettings(d.hide);
+  }
+  if ('signin' in d) return Sync.signIn();
+  if ('askout' in d) { confirmOut = true; redraw(); return $('[data-cancelout]').focus(); }
+  if ('cancelout' in d) { confirmOut = false; redraw(); return $('[data-customize]')?.focus(); }
+  if ('signout' in d) return Sync.signOut();
+  if ('customize' in d) { menu(false); return openSettings(); }
+  if ('rekey' in d) { const i = seen.get($('#rates').dataset.k); S.omdbKey = ''; store.set('omdbKey', ''); if (i) showRatings(i); return; }
+  if ('page' in d) { S.shown += 48; return render(); }
+  if ('check' in d) { const prev = S.svc; S.svc = 'all'; const list = await catalog(); syncWatch(list); S.svc = prev; return render(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); menu(false); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'okey') return;
+  e.preventDefault();
+  const v = $('#okeyIn').value.trim(); if (!v) return;
+  S.omdbKey = v; store.set('omdbKey', v); store.set('omdb', {});
+  const i = seen.get($('#rates').dataset.k); if (i) showRatings(i);
+});
+let qt;
+$('#view').addEventListener('input', e => {
+  if (e.target.id === 'q') { S.q = e.target.value; S.shown = 48; clearTimeout(qt); qt = setTimeout(() => render(true), 180); }
+});
+$('#view').addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'type') { S.type = e.target.value; store.set('type', S.type); }
+  else if (id === 'genre') S.genre = e.target.value;
+  else if (id === 'sort') { S.sort = e.target.value; store.set('sort', S.sort); }
+  else return;
+  S.shown = 48; render(true);
+});
+const route = () => { const h = location.hash.slice(1); S.view = ['new', 'browse', 'left', 'watchlist'].includes(h) ? h : 'new'; S.wsvc = 'all'; S.open = {}; S.shown = 48; if (S.meta) render(); };
+window.addEventListener('hashchange', route);
+
+// ---------- start
+(async () => {
+  route();
+  try {
+    const r = await fetch('data/new.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status);
+    S.meta = await r.json();
+  } catch {
+    $('#sub').textContent = 'No data yet.';
+    $('#view').innerHTML = '<p class="note">The data file isn\'t there yet. Once the daily refresh has run once, this page fills in.</p>';
+    return;
+  }
+  T = dayNum(S.meta.updated);
+  // a key saved on this device wins; otherwise use the shared one from the daily refresh
+  if (!S.omdbKey && S.meta.omdbKey) S.omdbKey = S.meta.omdbKey;
+  Sync.load(); redraw();
+  if (S.svc !== 'all' && !svcList().some(s => s.slug === S.svc)) S.svc = 'all';
+  const stale = S.meta.services.filter(s => s.stale).map(s => s.name);
+  const missing = S.meta.services.filter(s => s.missing).map(s => s.name);
+  if (missing.length) $('footer .wrap').insertAdjacentHTML('beforeend', `<p>Not in TMDB's streaming data yet, so not shown: ${esc(missing.join(', '))}.</p>`);
+  $('#sub').textContent = `What every service carries, and what just landed. Updated ${fmtY(S.meta.updated)}.` + (stale.length ? ` ${stale.join(', ')} couldn't refresh today, showing the last good data.` : '');
+  render();
+})();
+}
+</script>
+</body>
+</html>
