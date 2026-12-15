@@ -5,6 +5,7 @@
 "source":"tvmaze",
 "providers":[],
 "tvmaze":{"scanned":"2026-12-14","maxId":96552},
+"total":34,
 "epKeys":["v62654","v94991","v86558","v74333","v76418"],
 "items":[
 {"id":50895,"t":"v","n":"Game Changer","d":"2019-09-20","p":"https://static.tvmaze.com/uploads/images/medium_portrait/641/1603689.jpg","r":7,"v":0,"g":[35,10764],"pop":96,"o":"The game show where there's a new, surprise premise every episode.","u":"https://www.tvmaze.com/shows/50895/game-changer","im":"tt11011104","f":null},
